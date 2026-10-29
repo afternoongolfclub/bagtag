@@ -3,8 +3,7 @@ import React, { useState, useRef } from 'react';
 import { Club, ClubType, ClubStatus, AIScanResult } from '../types.ts';
 import { X, Camera, Loader2, Sparkles, Receipt, Database, LayoutGrid } from 'lucide-react';
 import { analyzeClubImage, analyzeReceiptImage, fileToGenerativePart, searchClubDatabase } from '../services/geminiService.ts';
-import { storage } from '../lib/firebase.ts';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { compressImage } from '../lib/imageUtils.ts';
 
 interface AddClubModalProps {
   onClose: () => void;
@@ -53,14 +52,6 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
   const isAccessory = type === ClubType.ACCESSORY;
   const isIron = type === ClubType.IRON;
 
-  const uploadFile = async (file: File, folder: string): Promise<string> => {
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${folder}/${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
-    const storageRef = ref(storage, fileName);
-    await uploadBytes(storageRef, file);
-    return getDownloadURL(storageRef);
-  };
-
   const toggleIronSelection = (iron: string) => {
     setComposition(prev => 
       prev.includes(iron) ? prev.filter(i => i !== iron) : [...prev, iron]
@@ -90,10 +81,17 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
     const file = e.target.files?.[0];
     if (!file) return;
     setLoading(true);
+    setAiStatus('Saving Photo...');
+    try {
+      setPhotoUrl(await compressImage(file, 800));
+    } catch (err) {
+      console.error('Photo save error:', err);
+      setAiStatus("Couldn't read that photo. Try a JPG or PNG.");
+      setLoading(false);
+      return;
+    }
     setAiStatus('Scanning Photo...');
     try {
-      const url = await uploadFile(file, 'club-photos');
-      setPhotoUrl(url);
       const base64Data = await fileToGenerativePart(file);
       const result: AIScanResult = await analyzeClubImage(base64Data, file.type);
       if (result.brand) {
@@ -103,7 +101,7 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
       if (result.model) setModel(result.model);
       if (result.type) setType(result.type);
       setAiStatus('AI analysis complete!');
-    } catch { setAiStatus('Upload failed.'); }
+    } catch { setAiStatus('Photo saved. AI scan failed.'); }
     finally { setLoading(false); }
   };
 
@@ -111,16 +109,24 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
     const file = e.target.files?.[0];
     if (!file) return;
     setLoading(true);
+    setAiStatus('Saving Receipt...');
+    try {
+      // Receipts get more pixels so the text stays readable
+      setReceiptUrl(await compressImage(file, 1400));
+    } catch (err) {
+      console.error('Receipt save error:', err);
+      setAiStatus("Couldn't read that receipt. Try a JPG or PNG.");
+      setLoading(false);
+      return;
+    }
     setAiStatus('Scanning Receipt...');
     try {
-      const url = await uploadFile(file, 'receipt-photos');
-      setReceiptUrl(url);
       const base64Data = await fileToGenerativePart(file);
       const result: AIScanResult = await analyzeReceiptImage(base64Data, file.type);
       if (result.price) setPrice(result.price.toString());
       if (result.purchaseDate) setPurchaseDate(result.purchaseDate);
       setAiStatus('Receipt details found!');
-    } catch { setAiStatus('Scan failed.'); }
+    } catch { setAiStatus('Receipt saved. AI scan failed.'); }
     finally { setLoading(false); }
   };
 

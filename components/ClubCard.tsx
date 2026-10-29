@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Club, ClubStatus, ClubDisposition, LaunchMonitorData } from '../types.ts';
 import { Trash2, FileText, Calendar, DollarSign, Image as ImageIcon, ChevronDown, ChevronUp, Archive, ShoppingBag, ArrowUpRight, Layers, BarChart2, Save, Edit2, RefreshCw, ExternalLink, Banknote, Pencil, Info, Tag, Repeat, Undo2, Send } from 'lucide-react';
 import { getTradeInEstimate } from '../services/geminiService.ts';
+import { openImageInNewTab } from '../lib/imageUtils.ts';
 
 const IRON_ORDER = ['2', '3', '4', '5', '6', '7', '8', '9', 'PW', 'AW', 'GW', 'SW', 'LW'];
 
@@ -339,9 +340,9 @@ const ClubCard: React.FC<ClubCardProps> = ({ club, onDelete, onUpdate, onEdit, o
         {!readOnly && (
           <div className="pt-2 flex items-center justify-between">
             {club.receiptUrl ? (
-              <a href={club.receiptUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-blue-600 hover:text-blue-700 text-[10px] font-bold uppercase">
+              <button onClick={(e) => { e.stopPropagation(); openImageInNewTab(club.receiptUrl!); }} className="flex items-center gap-1.5 text-blue-600 hover:text-blue-700 text-[10px] font-bold uppercase">
                 <FileText size={14} /> View Receipt
-              </a>
+              </button>
             ) : <div />}
             <button 
               onClick={(e) => { e.stopPropagation(); confirmDelete ? onDelete(club.id) : setConfirmDelete(true); }}
