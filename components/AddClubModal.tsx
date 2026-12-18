@@ -2,7 +2,7 @@
 import React, { useState, useRef } from 'react';
 import { Club, ClubType, ClubStatus, AIScanResult } from '../types.ts';
 import { X, Camera, Loader2, Sparkles, Receipt, Database, LayoutGrid } from 'lucide-react';
-import { analyzeClubImage, analyzeReceiptImage, fileToGenerativePart, searchClubDatabase } from '../services/geminiService.ts';
+import { analyzeClubImage, analyzeReceiptImage, searchClubDatabase } from '../services/aiService.ts';
 import { compressImage } from '../lib/imageUtils.ts';
 import { HOSEL_SYSTEMS, canHaveHosel, detectHoselSystem, getHoselSystemKey } from '../services/hoselData.ts';
 
@@ -75,7 +75,7 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
       if (result.type) setType(result.type);
       if (result.loft) setLoft(result.loft);
       setAiStatus('Result found!');
-    } catch { setAiStatus('Not found.'); }
+    } catch (err) { setAiStatus(err instanceof Error ? err.message : 'Not found.'); }
     finally { setLoading(false); }
   };
 
@@ -94,8 +94,9 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
     }
     setAiStatus('Scanning Photo...');
     try {
-      const base64Data = await fileToGenerativePart(file);
-      const result: AIScanResult = await analyzeClubImage(base64Data, file.type);
+      // Send a resized JPEG: phone photos can exceed the AI's 5 MB image limit
+      const scan = await compressImage(file, 1568);
+      const result: AIScanResult = await analyzeClubImage(scan.split(',')[1], 'image/jpeg');
       if (result.brand) {
         setBrand(result.brand);
         setBrandIsCustom(!GOLF_BRANDS.slice(0, -1).includes(result.brand));
@@ -103,7 +104,7 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
       if (result.model) setModel(result.model);
       if (result.type) setType(result.type);
       setAiStatus('AI analysis complete!');
-    } catch { setAiStatus('Photo saved. AI scan failed.'); }
+    } catch (err) { setAiStatus(`Photo saved. ${err instanceof Error ? err.message : 'AI scan failed.'}`); }
     finally { setLoading(false); }
   };
 
@@ -123,12 +124,12 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
     }
     setAiStatus('Scanning Receipt...');
     try {
-      const base64Data = await fileToGenerativePart(file);
-      const result: AIScanResult = await analyzeReceiptImage(base64Data, file.type);
+      const scan = await compressImage(file, 1568);
+      const result: AIScanResult = await analyzeReceiptImage(scan.split(',')[1], 'image/jpeg');
       if (result.price) setPrice(result.price.toString());
       if (result.purchaseDate) setPurchaseDate(result.purchaseDate);
       setAiStatus('Receipt details found!');
-    } catch { setAiStatus('Receipt saved. AI scan failed.'); }
+    } catch (err) { setAiStatus(`Receipt saved. ${err instanceof Error ? err.message : 'AI scan failed.'}`); }
     finally { setLoading(false); }
   };
 

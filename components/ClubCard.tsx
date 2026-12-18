@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Club, ClubStatus, ClubDisposition, LaunchMonitorData } from '../types.ts';
 import { Trash2, FileText, Calendar, DollarSign, Image as ImageIcon, ChevronDown, ChevronUp, Archive, ShoppingBag, ArrowUpRight, Layers, BarChart2, Save, Edit2, RefreshCw, ExternalLink, Banknote, Pencil, Info, Tag, Repeat, Undo2, Send } from 'lucide-react';
-import { getTradeInEstimate } from '../services/geminiService.ts';
+import { getTradeInEstimate } from '../services/aiService.ts';
 import { openImageInNewTab } from '../lib/imageUtils.ts';
 import HoselChart from './HoselChart.tsx';
 
@@ -23,6 +23,7 @@ const ClubCard: React.FC<ClubCardProps> = ({ club, onDelete, onUpdate, onEdit, o
   const [showLaunchData, setShowLaunchData] = useState(false);
   const [isEditingLaunch, setIsEditingLaunch] = useState(false);
   const [loadingTradeIn, setLoadingTradeIn] = useState(false);
+  const [tradeInError, setTradeInError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showDisposeForm, setShowDisposeForm] = useState(false);
   const [disposeType, setDisposeType] = useState<ClubDisposition>(club.disposition || ClubDisposition.SOLD);
@@ -94,6 +95,7 @@ const ClubCard: React.FC<ClubCardProps> = ({ club, onDelete, onUpdate, onEdit, o
     if (!onUpdate || readOnly) return;
     
     setLoadingTradeIn(true);
+    setTradeInError('');
     try {
       const estimate = await getTradeInEstimate(club.brand, club.model, club.type, club.setComposition);
       onUpdate({
@@ -104,6 +106,7 @@ const ClubCard: React.FC<ClubCardProps> = ({ club, onDelete, onUpdate, onEdit, o
       });
     } catch (error) {
       console.error("Failed to check trade in", error);
+      setTradeInError(error instanceof Error ? error.message : 'Trade-in lookup failed.');
     } finally {
       setLoadingTradeIn(false);
     }
@@ -334,6 +337,7 @@ const ClubCard: React.FC<ClubCardProps> = ({ club, onDelete, onUpdate, onEdit, o
                 {loadingTradeIn ? "Fetching Values..." : "Get Trade-In Value (PGA Guide)"}
               </button>
             )}
+            {tradeInError && <p className="mt-1.5 text-[10px] font-semibold text-red-600">{tradeInError}</p>}
           </div>
         )}
 
