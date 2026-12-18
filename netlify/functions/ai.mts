@@ -2,6 +2,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { getStore } from '@netlify/blobs';
+import { takeLookup } from '../lib/dailyLimit.mts';
 
 // Server-side Claude proxy for BagTag's AI lookups. The API key lives only in
 // Netlify's environment (ANTHROPIC_API_KEY), and each action has a fixed prompt
@@ -11,6 +13,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 const FIREBASE_PROJECT_ID = 'bagtag-9bd42';
 const MODEL = 'claude-opus-5-5';
 const MAX_IMAGE_BASE64 = 7_000_000; // Claude accepts images up to 5 MB
+const DEFAULT_DAILY_LIMIT = 30; // per user; override with the AI_DAILY_LIMIT env var
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
 
 const firebaseKeys = createRemoteJWKSet(
@@ -47,17 +50,18 @@ const json = (status: number, body: unknown) =>
 
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
 
-async function verifyUser(req: Request): Promise<boolean> {
+// Returns the Firebase user id for a valid ID token, or null.
+async function verifyUser(req: Request): Promise<string | null> {
   const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  if (!token) return false;
+  if (!token) return null;
   try {
-    await jwtVerify(token, firebaseKeys, {
+    const { payload } = await jwtVerify(token, firebaseKeys, {
       issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
       audience: FIREBASE_PROJECT_ID,
     });
-    return true;
+    return typeof payload.sub === 'string' && payload.sub ? payload.sub : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -114,7 +118,8 @@ export default async (req: Request) => {
 
   if (!process.env.ANTHROPIC_API_KEY) return json(503, { error: 'AI lookups are not configured.', code: 'not_configured' });
 
-  if (!(await verifyUser(req))) return json(401, { error: 'Sign in to use AI lookups.', code: 'unauthorized' });
+  const uid = await verifyUser(req);
+  if (!uid) return json(401, { error: 'Sign in to use AI lookups.', code: 'unauthorized' });
 
   let body: any;
   try {
@@ -125,6 +130,18 @@ export default async (req: Request) => {
 
   const job = buildJob(str(body?.action, 30), body ?? {});
   if (!job) return json(400, { error: 'Bad request' });
+
+  const limit = Number(process.env.AI_DAILY_LIMIT) > 0 ? Number(process.env.AI_DAILY_LIMIT) : DEFAULT_DAILY_LIMIT;
+  try {
+    const usage = await takeLookup(getStore({ name: 'ai-usage', consistency: 'strong' }), uid, limit);
+    if (!usage.allowed) {
+      return json(429, { error: `You've used today's ${limit} AI lookups. The limit resets at midnight UTC.`, code: 'daily_limit' });
+    }
+  } catch (err) {
+    // Fail closed: without a working counter, don't spend on the Claude key.
+    console.error('Usage counter unavailable:', err);
+    return json(503, { error: 'AI lookups are temporarily unavailable. Try again shortly.', code: 'limit_unavailable' });
+  }
 
   try {
     const client = new Anthropic();
