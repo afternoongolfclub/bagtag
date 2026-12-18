@@ -1,10 +1,12 @@
 
 import React, { useState, useRef } from 'react';
-import { Club, ClubType, ClubStatus, AIScanResult } from '../types.ts';
-import { X, Camera, Loader2, Sparkles, Receipt, Database, LayoutGrid } from 'lucide-react';
+import { Club, ClubType, ClubStatus, AIScanResult, Shaft } from '../types.ts';
+import { X, Camera, Loader2, Sparkles, Receipt, Database, LayoutGrid, Plus, ArrowUp } from 'lucide-react';
 import { analyzeClubImage, analyzeReceiptImage, searchClubDatabase } from '../services/aiService.ts';
 import { compressImage } from '../lib/imageUtils.ts';
 import { HOSEL_SYSTEMS, canHaveHosel, detectHoselSystem, getHoselSystemKey } from '../services/hoselData.ts';
+
+const FLEX_OPTIONS: [string, string][] = [['X', 'X-Stiff'], ['S', 'Stiff'], ['R', 'Regular'], ['A', 'Senior'], ['L', 'Ladies']];
 
 interface AddClubModalProps {
   onClose: () => void;
@@ -42,6 +44,20 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
   const [hoselSystem, setHoselSystem] = useState(initialData?.hoselSystem || '');
   const [shaftMakeModel, setShaftMakeModel] = useState(initialData?.shaftMakeModel || '');
   const [shaftStiffness, setShaftStiffness] = useState(initialData?.shaftStiffness || '');
+  const [extraShafts, setExtraShafts] = useState<Shaft[]>(initialData?.extraShafts || []);
+
+  const updateExtraShaft = (index: number, changes: Partial<Shaft>) =>
+    setExtraShafts(prev => prev.map((s, i) => (i === index ? { ...s, ...changes } : s)));
+  const removeExtraShaft = (index: number) => setExtraShafts(prev => prev.filter((_, i) => i !== index));
+  // Swap a spare with the installed shaft
+  const installExtraShaft = (index: number) => {
+    const spare = extraShafts[index];
+    setExtraShafts(prev => prev.map((s, i) =>
+      i === index ? { makeModel: shaftMakeModel, stiffness: shaftStiffness || undefined } : s,
+    ).filter(s => s.makeModel.trim()));
+    setShaftMakeModel(spare.makeModel);
+    setShaftStiffness(spare.stiffness || '');
+  };
   const [price, setPrice] = useState(initialData?.price ? initialData.price.toString() : '');
   const [purchaseDate, setPurchaseDate] = useState(initialData?.purchaseDate || '');
   const [notes, setNotes] = useState(initialData?.notes || '');
@@ -149,6 +165,12 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
       ironNumber: (isIron && !isSet && ironNumber) ? ironNumber : undefined,
       shaftMakeModel: (isAccessory || !shaftMakeModel) ? undefined : shaftMakeModel,
       shaftStiffness: (isAccessory || !shaftStiffness) ? undefined : shaftStiffness,
+      extraShafts: isAccessory ? undefined : (() => {
+        const kept = extraShafts
+          .filter(s => s.makeModel.trim())
+          .map(s => ({ makeModel: s.makeModel.trim(), ...(s.stiffness ? { stiffness: s.stiffness } : {}) }));
+        return kept.length > 0 ? kept : undefined;
+      })(),
       price: price ? parseFloat(price) : undefined,
       purchaseDate: purchaseDate || undefined,
       notes: notes || undefined,
@@ -324,12 +346,28 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
                     <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 block">Flex</label>
                     <select value={shaftStiffness} onChange={(e) => setShaftStiffness(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm">
                       <option value="">Select</option>
-                      <option value="X">X-Stiff</option>
-                      <option value="S">Stiff</option>
-                      <option value="R">Regular</option>
-                      <option value="A">Senior</option>
-                      <option value="L">Ladies</option>
+                      {FLEX_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
                     </select>
+                  </div>
+
+                  <div className="col-span-2 space-y-2">
+                    {extraShafts.length > 0 && (
+                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Additional Shafts</label>
+                    )}
+                    {extraShafts.map((s, i) => (
+                      <div key={i} className="flex items-center gap-2">
+                        <input type="text" value={s.makeModel} onChange={(e) => updateExtraShaft(i, { makeModel: e.target.value })} className="flex-1 min-w-0 px-3 py-2 border rounded-lg text-sm" placeholder="Shaft model" />
+                        <select value={s.stiffness || ''} onChange={(e) => updateExtraShaft(i, { stiffness: e.target.value || undefined })} className="w-24 px-2 py-2 border rounded-lg text-sm">
+                          <option value="">Flex</option>
+                          {FLEX_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+                        </select>
+                        <button type="button" onClick={() => installExtraShaft(i)} disabled={!s.makeModel.trim()} title="Make this the installed shaft" className="p-2 text-slate-400 hover:text-emerald-600 disabled:opacity-30"><ArrowUp size={16} /></button>
+                        <button type="button" onClick={() => removeExtraShaft(i)} title="Remove shaft" className="p-2 text-slate-400 hover:text-red-500"><X size={16} /></button>
+                      </div>
+                    ))}
+                    <button type="button" onClick={() => setExtraShafts(prev => [...prev, { makeModel: '' }])} className="flex items-center gap-1 text-xs font-bold text-emerald-600 hover:text-emerald-700">
+                      <Plus size={14} /> Add Another Shaft
+                    </button>
                   </div>
                 </>
               )}

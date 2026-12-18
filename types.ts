@@ -41,6 +41,11 @@ export interface LaunchMonitorData {
   perClubData?: { [clubLabel: string]: PerClubLaunchData }; // per-iron data for sets
 }
 
+export interface Shaft {
+  makeModel: string;
+  stiffness?: string;
+}
+
 export interface Club {
   id: string;
   type: ClubType;
@@ -51,6 +56,7 @@ export interface Club {
   ironNumber?: string; // single iron only, e.g. "7" or "PW"
   shaftMakeModel?: string;
   shaftStiffness?: string;
+  extraShafts?: Shaft[]; // spare shafts for this club; the fields above are the installed one
   photoUrl?: string;
   receiptUrl?: string;
   purchaseDate?: string;

@@ -6,6 +6,9 @@ import { getTradeInEstimate } from '../services/aiService.ts';
 import { openImageInNewTab } from '../lib/imageUtils.ts';
 import HoselChart from './HoselChart.tsx';
 
+const FLEX_LABELS: Record<string, string> = { X: 'X-Stiff', S: 'Stiff', R: 'Regular', A: 'Senior', L: 'Ladies' };
+const flexLabel = (flex?: string) => (flex ? FLEX_LABELS[flex] ?? flex : 'N/A');
+
 const IRON_ORDER = ['2', '3', '4', '5', '6', '7', '8', '9', 'PW', 'AW', 'GW', 'SW', 'LW'];
 
 interface ClubCardProps {
@@ -229,8 +232,24 @@ const ClubCard: React.FC<ClubCardProps> = ({ club, onDelete, onUpdate, onEdit, o
               <div className="min-w-0">
                 <p className="text-[9px] font-bold text-slate-400 uppercase leading-none mb-0.5">Shaft Configuration</p>
                 <p className="text-xs font-bold text-slate-700 truncate">
-                  {club.shaftMakeModel || 'Default'} <span className="text-slate-400 mx-1">|</span> {club.shaftStiffness || 'N/A'}
+                  {club.shaftMakeModel || 'Default'} <span className="text-slate-400 mx-1">|</span> {flexLabel(club.shaftStiffness)}
                 </p>
+              </div>
+            </div>
+          )}
+
+          {club.extraShafts && club.extraShafts.length > 0 && (
+            <div className="col-span-2 p-2 bg-slate-50 rounded-xl border border-slate-100 flex items-start gap-2">
+              <ArrowUpRight size={14} className="text-slate-300 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="text-[9px] font-bold text-slate-400 uppercase leading-none mb-1">
+                  Additional Shafts ({club.extraShafts.length})
+                </p>
+                {club.extraShafts.map((s, i) => (
+                  <p key={i} className="text-xs font-bold text-slate-600 truncate">
+                    {s.makeModel} <span className="text-slate-400 mx-1">|</span> {flexLabel(s.stiffness)}
+                  </p>
+                ))}
               </div>
             </div>
           )}
