@@ -4,6 +4,7 @@ import { Club, ClubStatus, ClubDisposition, LaunchMonitorData } from '../types.t
 import { Trash2, FileText, Calendar, DollarSign, Image as ImageIcon, ChevronDown, ChevronUp, Archive, ShoppingBag, ArrowUpRight, Layers, BarChart2, Save, Edit2, RefreshCw, ExternalLink, Banknote, Pencil, Info, Tag, Repeat, Undo2, Send } from 'lucide-react';
 import { getTradeInEstimate } from '../services/geminiService.ts';
 import { openImageInNewTab } from '../lib/imageUtils.ts';
+import HoselChart from './HoselChart.tsx';
 
 const IRON_ORDER = ['2', '3', '4', '5', '6', '7', '8', '9', 'PW', 'AW', 'GW', 'SW', 'LW'];
 
@@ -354,6 +355,8 @@ const ClubCard: React.FC<ClubCardProps> = ({ club, onDelete, onUpdate, onEdit, o
           </div>
         )}
       </div>
+
+      <HoselChart club={club} onUpdate={onUpdate} readOnly={readOnly || isGone} />
 
       {/* Launch Data Dropdown */}
       <div className="border-t border-slate-100">

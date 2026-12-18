@@ -102,6 +102,8 @@ const docToClub = (id: string, item: any): Club => ({
   tradedFor: item.tradedFor ?? undefined,
   pendingTransferId: item.pendingTransferId ?? undefined,
   pendingTransferTo: item.pendingTransferTo ?? undefined,
+  hoselSystem: item.hoselSystem ?? undefined,
+  hoselSetting: item.hoselSetting ?? undefined,
 });
 
 const clubToDoc = (club: Club) => ({
@@ -129,6 +131,8 @@ const clubToDoc = (club: Club) => ({
   tradedFor: club.tradedFor ?? null,
   pendingTransferId: club.pendingTransferId ?? null,
   pendingTransferTo: club.pendingTransferTo ?? null,
+  hoselSystem: club.hoselSystem ?? null,
+  hoselSetting: club.hoselSetting ?? null,
 });
 
 export default function App() {

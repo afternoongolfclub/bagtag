@@ -68,6 +68,8 @@ export interface Club {
   tradedFor?: string; // what the club was traded for
   pendingTransferId?: string; // set while a move to another user awaits acceptance
   pendingTransferTo?: string; // recipient email for the pending move
+  hoselSystem?: string; // hosel chart key; unset = auto-detect, 'none' = not adjustable
+  hoselSetting?: string; // the position the hosel is currently set to, e.g. "A1"
 }
 
 export interface AIScanResult {

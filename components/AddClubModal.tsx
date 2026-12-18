@@ -4,6 +4,7 @@ import { Club, ClubType, ClubStatus, AIScanResult } from '../types.ts';
 import { X, Camera, Loader2, Sparkles, Receipt, Database, LayoutGrid } from 'lucide-react';
 import { analyzeClubImage, analyzeReceiptImage, fileToGenerativePart, searchClubDatabase } from '../services/geminiService.ts';
 import { compressImage } from '../lib/imageUtils.ts';
+import { HOSEL_SYSTEMS, canHaveHosel, detectHoselSystem, getHoselSystemKey } from '../services/hoselData.ts';
 
 interface AddClubModalProps {
   onClose: () => void;
@@ -38,6 +39,7 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
   const [isSet, setIsSet] = useState<boolean>(!!initialData?.setComposition && initialData.setComposition.length > 0);
   const [composition, setComposition] = useState<string[]>(initialData?.setComposition || []);
   const [ironNumber, setIronNumber] = useState(initialData?.ironNumber || '');
+  const [hoselSystem, setHoselSystem] = useState(initialData?.hoselSystem || '');
   const [shaftMakeModel, setShaftMakeModel] = useState(initialData?.shaftMakeModel || '');
   const [shaftStiffness, setShaftStiffness] = useState(initialData?.shaftStiffness || '');
   const [price, setPrice] = useState(initialData?.price ? initialData.price.toString() : '');
@@ -137,7 +139,7 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
       : undefined;
 
     // Sanitize values: Empty strings should be null for the database
-    onSave({
+    const club: Club = {
       id: initialData?.id || '',
       dateAdded: initialData?.dateAdded || Date.now(),
       type, brand, model,
@@ -160,7 +162,11 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
       tradedFor: initialData?.tradedFor,
       pendingTransferId: initialData?.pendingTransferId,
       pendingTransferTo: initialData?.pendingTransferTo,
-    });
+      hoselSystem: canHaveHosel(type) && hoselSystem ? hoselSystem : undefined,
+    };
+    // Keep the saved hosel position only if the club still uses the same chart
+    const sameChart = !!initialData && getHoselSystemKey(initialData) === getHoselSystemKey(club);
+    onSave({ ...club, hoselSetting: sameChart ? initialData?.hoselSetting : undefined });
     onClose();
   };
 
@@ -234,6 +240,21 @@ const AddClubModal: React.FC<AddClubModalProps> = ({ onClose, onSave, initialDat
                       </div>
                     </div>
                   )}
+                </div>
+              )}
+              {canHaveHosel(type) && (
+                <div className="mt-3">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 block">Adjustable Hosel</label>
+                  <select value={hoselSystem} onChange={(e) => setHoselSystem(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm">
+                    <option value="">
+                      {(() => {
+                        const key = detectHoselSystem({ brand, model, type });
+                        return key ? `Auto-detect (${HOSEL_SYSTEMS[key].name})` : 'Auto-detect (no chart matched)';
+                      })()}
+                    </option>
+                    {Object.entries(HOSEL_SYSTEMS).map(([key, sys]) => <option key={key} value={key}>{sys.name}</option>)}
+                    <option value="none">Not adjustable</option>
+                  </select>
                 </div>
               )}
             </div>
